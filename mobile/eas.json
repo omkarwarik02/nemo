@@ -7,11 +7,11 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-YOUR-SERVER-URL" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://nemo-api-frid.onrender.com" }
     },
     "production": {
       "android": { "buildType": "app-bundle" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-YOUR-SERVER-URL" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://nemo-api-frid.onrender.com" }
     }
   }
 }
