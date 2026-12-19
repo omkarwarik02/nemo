@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import { readPdfLines } from '../src/statements/pdf.js';
+import { parseStatement } from '../src/statements/parse.js';
+const [file, password] = process.argv.slice(2);
+const { lines } = await readPdfLines(new Uint8Array(fs.readFileSync(file)), password);
+const r = parseStatement(lines);
+const sum = (t: string) => r.transactions.filter((x) => x.type === t).reduce((s, x) => s + x.amount, 0).toFixed(2);
+console.log(file, '→', r.transactions.length, 'tx · in', sum('credit'), '· out', sum('debit'), '· open', r.openingBalance, '· close', r.closingBalance, '· recon', r.reconciliation, '·', r.bank, r.period);
+const src: Record<string, number> = {};
+for (const t of r.transactions) src[t.directionSource] = (src[t.directionSource] ?? 0) + 1;
+console.log('direction sources', src);
+for (const t of r.transactions.slice(0, 5)) console.log(' ', t.date, t.type.padEnd(6), String(t.amount).padStart(9), t.balance, '|', t.description, '|', t.reference);
