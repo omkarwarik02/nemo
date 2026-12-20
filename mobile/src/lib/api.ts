@@ -53,33 +53,72 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
 
 type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; auth?: boolean; signal?: AbortSignal };
 
+const NETWORK_MESSAGE = "I can't reach Nemo's servers right now. Check your connection and try again.";
+
+/** What we need from a response, whichever transport sent the request. */
+type RawResponse = { ok: boolean; status: number; data: any };
+
+/**
+ * Multipart uploads go through XMLHttpRequest, not fetch.
+ * Expo SDK 58 replaces the global fetch with expo/fetch, which can't send
+ * React Native's `{ uri, name, type }` file parts (it throws before sending).
+ * React Native's XHR still streams those files from disk natively.
+ */
+function sendForm(url: string, method: string, headers: Record<string, string>, form: FormData, signal: AbortSignal): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    xhr.onload = () => {
+      let data: any = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {}
+      resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data });
+    };
+    xhr.onerror = () => reject(new Error('network'));
+    xhr.onabort = () => reject(new Error('aborted'));
+    xhr.ontimeout = () => reject(new Error('timeout'));
+    if (signal.aborted) return reject(new Error('aborted'));
+    signal.addEventListener('abort', () => xhr.abort());
+    xhr.send(form);
+  });
+}
+
 export async function api<T>(path: string, { method = 'GET', body, auth = true, signal }: Options = {}): Promise<T> {
   const controller = new AbortController();
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   const timer = setTimeout(() => controller.abort(), isForm ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
   signal?.addEventListener('abort', () => controller.abort());
 
-  let res: Response;
+  const url = `${API_URL}${path}`;
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    // FormData sets its own multipart boundary header.
+    ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
+    ...(auth && authToken && { Authorization: `Bearer ${authToken}` }),
+  };
+
+  let res: RawResponse;
   try {
-    res = await fetch(`${API_URL}${path}`, {
-      method,
-      headers: {
-        Accept: 'application/json',
-        // FormData sets its own multipart boundary header.
-        ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
-        ...(auth && authToken && { Authorization: `Bearer ${authToken}` }),
-      },
-      body: isForm ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
+    if (isForm) {
+      res = await sendForm(url, method, headers, body as FormData, controller.signal);
+    } else {
+      const r = await fetch(url, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+      res = { ok: r.ok, status: r.status, data: await r.json().catch(() => null) };
+    }
   } catch {
-    throw new ApiError("I can't reach Nemo's servers right now. Check your connection and try again.", 0, 'network');
+    throw new ApiError(NETWORK_MESSAGE, 0, 'network');
   } finally {
     clearTimeout(timer);
   }
 
-  const data = await res.json().catch(() => null);
-
+  const { data } = res;
   if (!res.ok) {
     const err = data?.error;
     const apiError = new ApiError(
