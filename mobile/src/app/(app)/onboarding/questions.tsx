@@ -264,12 +264,10 @@ function QuestionView({
 
         <View style={styles.footer}>
           {talk && <VoiceButton status={voice.status} level={voice.level} durationMs={voice.durationMs} onStart={voice.start} onStop={voice.stop} />}
-          <View style={styles.footerRow}>
-            <Button label={q.skipLabel ?? 'Skip'} variant="ghost" size="md" fullWidth={false} onPress={skip} style={styles.skip} />
-            {showContinue && (
-              <Button label={voice.status === 'heard' ? "Yes, that's right" : 'Continue'} commit disabled={!complete} fullWidth={false} style={styles.flex} onPress={submit} />
-            )}
-          </View>
+          {showContinue && (
+            <Button label={voice.status === 'heard' ? "Yes, that's right" : 'Continue'} commit disabled={!complete} onPress={submit} />
+          )}
+          <Button label={q.skipLabel ?? 'Skip'} variant="ghost" size="md" fullWidth={false} onPress={skip} style={styles.skip} />
           <View style={styles.sync}>
             <SyncBadge sync={ob.sync} />
           </View>
@@ -346,8 +344,7 @@ const styles = themed(() => ({
   input: { marginTop: space.xl },
   heard: { marginTop: space.lg, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surfaceSunken },
   footer: { paddingHorizontal: gutter, paddingTop: space.sm, paddingBottom: space.sm, gap: space.sm },
-  footerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  skip: { minWidth: 96 },
+  skip: { alignSelf: 'center', minWidth: 96 },
   sync: { alignItems: 'center' },
   done: { justifyContent: 'space-between' },
   doneBody: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: gutter, gap: space.xl },
